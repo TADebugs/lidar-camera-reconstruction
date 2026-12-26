@@ -1,9 +1,11 @@
 """Build the live colored 3D world from a recording and the SLAM path.
 
-usage: reconstruct.py in.bag slam_output_folder out_folder [--mb N] [--video] [--shift SECONDS]
+usage: reconstruct.py in.bag slam_output_folder out_folder [--mb N] [--video] [--sync NAME]
 
---shift pairs each scan with the camera frame taken that many seconds away while
-still treating it as simultaneous. That is the ApproximateTimeSynchronizer mistake.
+By default each scan uses its nearest photo, and the small time gap between them is
+corrected with the SLAM path. --sync NAME instead uses the pairs that ROS's
+ApproximateTimeSynchronizer made in that setup (results/pairs.json) and, like a naive
+program, treats every pair as simultaneous.
 """
 import argparse
 import json
@@ -19,7 +21,7 @@ from rosbags.typesys import Stores, get_typestore
 
 import bag
 from fusion import REALSENSE as CAM, colorize, frustum_box, match_nearest, project, visible_surface
-from view import ChaseView, box_lines, chase_pose, display_colors
+from view import ChaseView, box_lines, box_solid, chase_pose, display_colors
 from voxelmap import VoxelMap
 
 ROOT = Path(__file__).parents[1]
@@ -88,8 +90,9 @@ class Detector:
 
     def __call__(self, img):
         b = self.net.predict(img, device=self.dev, conf=0.4, verbose=False)[0].boxes
+        # Other labels are unreliable here: a bin comes back as "suitcase".
         return [(self.net.names[int(c)], float(p), xy) for c, p, xy in
-                zip(b.cls.tolist(), b.conf.tolist(), b.xyxy.cpu().numpy())]
+                zip(b.cls.tolist(), b.conf.tolist(), b.xyxy.cpu().numpy()) if self.net.names[int(c)] in MOVING]
 
 
 def inset(img, dets):
@@ -111,7 +114,15 @@ def run(a):
         cam_t.append(bag.stamp(m))
         cam_raw.append(m)
     scan_t = np.array([t for t in sorted(scans) if path.t[0] <= t <= path.t[-1]])
-    pairs = match_nearest(scan_t + a.shift, cam_t, 0.05)
+    if a.sync:
+        lidar_t = [x[0] for x in json.load(open(ROOT / "results/stamps.json"))["lidar"]]
+        index = {round(t, 6): i for i, t in enumerate(scan_t)}
+        ros = json.load(open(ROOT / "results/pairs.json"))[a.sync]["pairs"]
+        pairs = [(index[k], j, 0.0) for i, j in ros if (k := round(lidar_t[i], 6)) in index]
+        real_gap = [cam_t[j] - scan_t[i] for i, j, _ in pairs]
+    else:
+        pairs = match_nearest(scan_t, cam_t, 0.05)
+        real_gap = [p[2] for p in pairs]
     detect, vmap = Detector(), VoxelMap(a.voxel)
     view = ChaseView(1920, 1080, a.voxel) if a.video else None
     ff = None
@@ -127,7 +138,7 @@ def run(a):
         c0 = time.perf_counter()
         img = bag.image(cam_raw[j])
         # Where the points were, seen from the robot at the moment the photo was taken.
-        # With --shift, the code wrongly believes the photo was taken at t + gap.
+        # With --sync the gap is taken as zero, so this step corrects nothing.
         rel = np.linalg.inv(path.at(t + gap)) @ T
         at_cam = move(pts, rel)
         c1 = time.perf_counter()
@@ -138,9 +149,9 @@ def run(a):
         moving, boxes = np.zeros(len(pts), bool), []
         for name, p, xy in dets:
             b = frustum_box(at_cam, uv, depth, vis, xy)
-            if name in MOVING:  # keep moving things out of the permanent map
-                far = np.inf if b is None else b["distance"] + 1.5
-                moving |= ok & (uv[:, 0] > xy[0]) & (uv[:, 0] < xy[2]) & (uv[:, 1] > xy[1]) & (uv[:, 1] < xy[3]) & (depth < far)
+            # keep people and vehicles out of the permanent map
+            far = np.inf if b is None else b["distance"] + 1.5
+            moving |= ok & (uv[:, 0] > xy[0]) & (uv[:, 0] < xy[2]) & (uv[:, 1] > xy[1]) & (uv[:, 1] < xy[3]) & (depth < far)
             if b is not None and b["distance"] < 25:
                 boxes.append((name, b))
                 found.append(dict(t=float(t), name=name, conf=p, distance=b["distance"], points=b["points"],
@@ -155,7 +166,13 @@ def run(a):
         for k, v in zip(("decode", "yolo", "fuse", "map"), np.diff([c0, c1, c2, c3, c4])):
             ms[k].append(1e3 * v)
         trail.append(T[:3, 3] - [0, 0, 0.6])
-        if view:
+        if a.stills:
+            film = any(0 <= t - path.t[0] - x < 0.11 for x in a.stills)
+        else:
+            film = a.window[0] <= t - path.t[0] <= a.window[1]
+        if view and film:
+            if a.stills:
+                eye_t = None
             shown = display_colors(vmap)
             seg = [box_lines(b["center"], b["size"] + 0.1, path.at(t + gap)) for _, b in boxes]
             col = [np.tile(COLORS[name], (24, 1)) for name, _ in boxes]
@@ -163,30 +180,30 @@ def run(a):
                 tr = np.repeat(np.array(trail), 2, axis=0)[1:-1]
                 seg.append(tr)
                 col.append(np.tile((0.35, 0.65, 1.0), (len(tr), 1)))
-            robot = box_lines(np.array([0, 0, -0.1]), np.array([0.8, 0.6, 0.9]), T)
-            seg.append(robot)
-            col.append(np.ones((24, 3)))
-            small = cv2.resize(inset(img, dets), (560, 420), interpolation=cv2.INTER_AREA)
+            small = None if a.no_inset else cv2.resize(inset(img, dets), (560, 420), interpolation=cv2.INTER_AREA)
             nxt = scan_t[pairs[n + 1][0]] if n + 1 < len(pairs) else t + 0.1
             frames = max(1, round((nxt - scan_t[pairs[0][0]]) * 30) - round((t - scan_t[pairs[0][0]]) * 30))
             for f in range(frames):
-                want = np.array(chase_pose(path.at(t + (nxt - t) * f / frames)))
+                now = path.at(t + (nxt - t) * f / frames)
+                want = np.array(chase_pose(now))
                 eye_t = want if eye_t is None else eye_t + 0.06 * (want - eye_t)  # smooth camera
                 s = time.perf_counter()
-                fr = view.render(vmap.pos, shown, *eye_t, np.vstack(seg), np.vstack(col))
+                fr = view.render(vmap.pos, shown, *eye_t, np.vstack(seg) if seg else None, np.vstack(col) if col else None,
+                                 solid=box_solid(np.array([0, 0, -0.25]), np.array([0.8, 0.6, 0.7]), now, (0.95, 0.96, 1.0)), robot=now)
                 ms["render"].append(1e3 * (time.perf_counter() - s))
-                fr[36:456, 36:596] = small
+                if small is not None:
+                    fr[36:456, 36:596] = small
                 ff.stdin.write(fr.tobytes())
                 last = fr
-            if n in (len(pairs) // 3, 2 * len(pairs) // 3, len(pairs) - 1):
+            if n % 100 == 0 or a.stills:
                 cv2.imwrite(str(out / f"frame_{n:04d}.jpg"), last[..., ::-1])
     if ff:
         ff.stdin.close()
         ff.wait()
     core = np.sum([ms[k] for k in ("decode", "yolo", "fuse", "map")], axis=0)
-    rep = dict(scans=len(scan_t), paired=len(pairs), shift_s=a.shift, voxels=len(vmap),
+    rep = dict(scans=len(scan_t), paired=len(pairs), sync=a.sync or "motion corrected", voxels=len(vmap),
                colored_share=float((vmap.colored > 0).mean()),
-               gap_ms_median=float(np.median([abs(p[2]) for p in pairs]) * 1e3),
+               gap_ms_median=float(np.median(np.abs(real_gap)) * 1e3),
                ms_per_scan={k: round(float(np.mean(v)), 1) for k, v in ms.items()},
                core_ms_median=round(float(np.median(core)), 1), core_ms_p95=round(float(np.percentile(core, 95)), 1),
                objects={k: sum(f["name"] == k for f in found) for k in {f["name"] for f in found}})
@@ -200,6 +217,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("bag"); ap.add_argument("slam"); ap.add_argument("out")
     ap.add_argument("--mb", type=float); ap.add_argument("--video", action="store_true")
-    ap.add_argument("--shift", type=float, default=0.0)
+    ap.add_argument("--sync"); ap.add_argument("--no-inset", action="store_true")
+    ap.add_argument("--stills", type=float, nargs="+", help="only film these moments, as images")
+    ap.add_argument("--window", type=float, nargs=2, default=(0, 1e9), help="only film these seconds")
     ap.add_argument("--voxel", type=float, default=0.08); ap.add_argument("--range", type=float, default=35.0)
     run(ap.parse_args())

@@ -3,7 +3,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration as Arg
 from launch_ros.actions import Node
 
@@ -21,10 +21,20 @@ MOUNT = ["--x", "0.30456", "--y", "0.00065", "--z", "0.65376",
          "--qx", "-0.5", "--qy", "0.5", "--qz", "-0.5", "--qw", "0.5", "--frame-id", "velodyne"]
 
 
+ODOM = {
+    "odom_frame_id": "icp_odom", "expected_update_rate": 15.0, "approx_sync": False,
+    "Odom/ScanKeyFrameThr": "0.4", "OdomF2M/ScanSubtractRadius": str(VOXEL),
+    "OdomF2M/ScanMaxSize": "15000", "OdomF2M/BundleAdjustment": "false",
+    "Icp/CorrespondenceRatio": "0.01",
+}
+
+
 def generate_launch_description():
+    imu, no_imu = IfCondition(Arg("use_imu")), UnlessCondition(Arg("use_imu"))
     tf = lambda child: Node(package="tf2_ros", executable="static_transform_publisher",
                             arguments=MOUNT + ["--child-frame-id", child], parameters=[SIM])
     return LaunchDescription([
+        DeclareLaunchArgument("use_imu", default_value="true"),
         DeclareLaunchArgument("db", default_value="/work/results/rtabmap.db"),
         tf("camera_color_optical_frame"), tf("camera_imu_optical_frame"),
         Node(package="imu_filter_madgwick", executable="imu_filter_madgwick_node",
@@ -33,18 +43,18 @@ def generate_launch_description():
         Node(package="rtabmap_util", executable="imu_to_tf",
              parameters=[SIM, {"fixed_frame_id": "velodyne_stabilized", "base_frame_id": "velodyne"}],
              remappings=[("imu/data", "/imu/data")]),
-        Node(package="rtabmap_util", executable="lidar_deskewing", output="screen",
+        Node(package="rtabmap_util", executable="lidar_deskewing", output="screen", condition=imu,
              parameters=[SIM, {"fixed_frame_id": "velodyne_stabilized", "wait_for_transform": 0.2, "slerp": True}],
              remappings=[("input_cloud", "/velodyne_points")]),
         Node(package="rtabmap_odom", executable="icp_odometry", output="screen",
-             parameters=[SIM, ICP, {
-                 "odom_frame_id": "icp_odom", "guess_frame_id": "velodyne_stabilized",
-                 "expected_update_rate": 15.0, "wait_imu_to_init": True, "approx_sync": False,
-                 "Odom/ScanKeyFrameThr": "0.4", "OdomF2M/ScanSubtractRadius": str(VOXEL),
-                 "OdomF2M/ScanMaxSize": "15000", "OdomF2M/BundleAdjustment": "false",
-                 "Icp/CorrespondenceRatio": "0.01"}],
+             condition=imu,
+             parameters=[SIM, ICP, ODOM, {"guess_frame_id": "velodyne_stabilized", "wait_imu_to_init": True}],
              remappings=[("odom", "/icp_odom"), ("imu", "/imu/data"), ("scan_cloud", "/velodyne_points/deskewed")]),
-        Node(package="rtabmap_slam", executable="rtabmap", output="screen", arguments=["-d"],
+        # LiDAR alone: motion guess and deskewing come from the previous movement
+        Node(package="rtabmap_odom", executable="icp_odometry", output="screen", condition=no_imu,
+             parameters=[SIM, ICP, ODOM, {"deskewing": True}],
+             remappings=[("odom", "/icp_odom"), ("imu", "/imu_not_used"), ("scan_cloud", "/velodyne_points")]),
+        Node(package="rtabmap_slam", executable="rtabmap", output="screen", arguments=["-d"], condition=imu,
              parameters=[SIM, ICP, {
                  "database_path": Arg("db"), "subscribe_depth": False, "subscribe_rgb": False,
                  "subscribe_scan_cloud": True, "subscribe_odom_info": True, "approx_sync": False,

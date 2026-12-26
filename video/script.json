@@ -1,0 +1,225 @@
+[
+ {
+  "id": "hook",
+  "say": "A robot drives from a garden into a building. This 3D world is built from its own sensors: one LiDAR, one camera, and a motion sensor.",
+  "clips": [
+   {
+    "src": "results/recon/recon.mp4",
+    "start": 36,
+    "speed": 2
+   }
+  ],
+  "text": [
+   {
+    "say": "2x speed",
+    "at": [
+     1740,
+     48
+    ],
+    "size": 30,
+    "plate": true
+   }
+  ]
+ },
+ {
+  "id": "sensors",
+  "say": "LiDAR measures distance, but it has no color. A camera has color, but no distance. Put them together, and each point can have both.",
+  "clips": [
+   {
+    "src": "results/overlay.mp4",
+    "start": 0,
+    "speed": 1,
+    "box": [
+     240,
+     0,
+     1440,
+     1080
+    ]
+   }
+  ],
+  "text": [
+   {
+    "say": "Blue dots: LiDAR points\nBrighter is closer",
+    "at": [
+     280,
+     48
+    ],
+    "size": 32,
+    "plate": true
+   }
+  ]
+ },
+ {
+  "id": "build",
+  "say": "Each scan is matched with a photo. Every point the camera can see takes its color from that photo, then joins the map. Gray areas are places the camera never saw.",
+  "clips": [
+   {
+    "src": "results/recon/recon.mp4",
+    "start": 1,
+    "speed": 2.5
+   }
+  ],
+  "text": [
+   {
+    "say": "2.5x speed",
+    "at": [
+     1715,
+     48
+    ],
+    "size": 30,
+    "plate": true
+   }
+  ]
+ },
+ {
+  "id": "people",
+  "say": "When the camera spots a person, the LiDAR points inside that box give the distance. The person becomes a box in 3D.",
+  "clips": [
+   {
+    "src": "results/recon/recon.mp4",
+    "start": 104,
+    "speed": 0.7
+   }
+  ],
+  "text": [
+   {
+    "say": "0.7x speed",
+    "at": [
+     1712,
+     48
+    ],
+    "size": 30,
+    "plate": true
+   }
+  ]
+ },
+ {
+  "id": "mistake",
+  "say": "In twelfth grade I worked on a robot like this, and I got the timing wrong. Photos and scans were not properly matched. So this time, I broke it on purpose.",
+  "clips": [
+   {
+    "src": "results/sync_good.mp4",
+    "start": 13.2,
+    "speed": 0.3,
+    "box": [
+     0,
+     170,
+     956,
+     717
+    ]
+   },
+   {
+    "src": "results/sync_loose.mp4",
+    "start": 13.2,
+    "speed": 0.3,
+    "box": [
+     964,
+     170,
+     956,
+     717
+    ]
+   }
+  ],
+  "text": [
+   {
+    "say": "Good time sync",
+    "at": [
+     28,
+     60
+    ],
+    "size": 44,
+    "bold": true
+   },
+   {
+    "say": "Time limit too loose",
+    "at": [
+     992,
+     60
+    ],
+    "size": 44,
+    "bold": true
+   },
+   {
+    "say": "LiDAR outlines stay close to the tripod",
+    "at": [
+     28,
+     118
+    ],
+    "size": 28,
+    "color": [
+     156,
+     156,
+     156
+    ]
+   },
+   {
+    "say": "LiDAR outlines land beside it",
+    "at": [
+     992,
+     118
+    ],
+    "size": 28,
+    "color": [
+     156,
+     156,
+     156
+    ]
+   },
+   {
+    "say": "Slowed down, while the robot turns",
+    "at": [
+     1450,
+     905
+    ],
+    "size": 26,
+    "color": [
+     156,
+     156,
+     156
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sync",
+  "say": "With a loose limit, twenty eight percent of points took their color from more than ten pixels away. And that setup made the most matches, so nothing looked broken.",
+  "image": "results/media/chart_sync.png"
+ },
+ {
+  "id": "drift",
+  "say": "I also cut out the LiDAR for three seconds at a time. Without the motion sensor, the path was off by almost two meters. With it, about one.",
+  "image": "results/media/chart_drift.png"
+ },
+ {
+  "id": "end",
+  "say": "This is a rebuild on public data. The original robot is long gone, but the lesson stayed. Don't trust a match you haven't measured.",
+  "clips": [
+   {
+    "src": "results/recon/recon.mp4",
+    "start": 112,
+    "speed": 1
+   }
+  ],
+  "text": [
+   {
+    "say": "3D reconstruction\nfrom LiDAR and camera",
+    "at": [
+     700,
+     330
+    ],
+    "size": 62,
+    "bold": true,
+    "plate": true
+   },
+   {
+    "say": "2026 software rebuild on the public M2DGR dataset (door_02).\nNot footage from the original robot.",
+    "at": [
+     700,
+     520
+    ],
+    "size": 30,
+    "plate": true
+   }
+  ]
+ }
+]
