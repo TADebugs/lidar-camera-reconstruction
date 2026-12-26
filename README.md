@@ -6,7 +6,7 @@ and builds a colored 3D world as it moves, seen from a camera floating behind it
 [![The colored map growing around the robot](results/media/preview.gif)](https://robot.tanmaydesai.xyz)
 
 **[Explore the map and play the timing game](https://robot.tanmaydesai.xyz)** or
-**[watch the 88 second video](https://github.com/TADebugs/lidar-camera-reconstruction/releases/tag/v1.0)** (computer generated voice).
+**[watch the 80 second video](https://github.com/TADebugs/lidar-camera-reconstruction/releases/tag/v1.0)** (computer generated voice).
 
 > **What this is.** A 2026 software rebuild of a robot I worked on in 12th grade. The
 > original files and hardware are gone. Everything here, including the video and
