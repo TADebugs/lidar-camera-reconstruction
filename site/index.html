@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A robot's drive, rebuilt in 3D | Tanmay Desai</title>
+  <meta name="description" content="Explore a 3D world built from one LiDAR and one camera, then try to match a photo to a laser scan better than badly set up robot software." />
+  <link rel="canonical" href="https://robot.tanmaydesai.xyz/" />
+  <meta property="og:title" content="A robot's drive, rebuilt in 3D" />
+  <meta property="og:description" content="Explore the map, then try to match a photo to a laser scan better than badly set up robot software." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://robot.tanmaydesai.xyz/" />
+  <meta property="og:image" content="https://robot.tanmaydesai.xyz/poster.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#b7c6cb" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <a class="skip" href="#game">Skip to the game</a>
+
+  <header class="hero" id="top">
+    <canvas id="scene" aria-label="3D map of a garden path and an atrium. Drag, or use the arrow keys, to turn the view." role="img" tabindex="0"></canvas>
+    <nav class="bar">
+      <a href="https://tanmaydesai.xyz">Tanmay Desai</a>
+      <span><a href="#game">Game</a><a href="#video">Video</a><a href="https://github.com/TADebugs/lidar-camera-reconstruction">Code</a></span>
+    </nav>
+    <div class="intro">
+      <h1>A robot drove into a building. This is what it saw.</h1>
+      <p>A laser measured every dot, and a camera gave it color. Gray dots are places the camera never saw. Drag to look around.</p>
+      <figure class="lens"><div id="lens"></div><figcaption>The camera's view at this moment</figcaption></figure>
+    </div>
+    <div class="deck">
+      <button id="play" type="button" aria-label="Play the drive">Play</button>
+      <div class="track">
+        <input id="time" type="range" min="0" max="1000" value="0" aria-label="Position in the drive" />
+        <div class="places" aria-hidden="true"><span style="left:0">Garden</span><span style="left:37%">Doors</span><span style="left:46%">Atrium</span></div>
+      </div>
+      <button id="paint" type="button" aria-pressed="true">Camera color on</button>
+      <span class="zoom"><button id="in" type="button" aria-label="Move closer">+</button><button id="out" type="button" aria-label="Move away">−</button></span>
+    </div>
+    <p id="status" class="status" role="status">Loading the map</p>
+  </header>
+
+  <main>
+    <section class="game" id="game">
+      <div class="game-text">
+        <h2>Can you beat broken robot software?</h2>
+        <p>The yellow dots are outlines from one laser scan. The robot was turning, so only one photo fits them. Slide through the photos until the dots sit on the edges.</p>
+      </div>
+      <div class="view">
+        <img id="photo" width="640" height="480" alt="Photo from the robot's camera, with laser outlines drawn on top" />
+        <canvas id="dots" width="1280" height="960" aria-hidden="true"></canvas>
+      </div>
+      <div class="controls">
+        <label for="pick" id="round">Round 1 of 3</label>
+        <input id="pick" type="range" min="0" max="7" value="0" />
+        <div class="ends" aria-hidden="true"><span>Earlier photo</span><span>Later photo</span></div>
+        <button id="lock" type="button" class="main">Use this photo</button>
+        <div id="verdict" class="verdict" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="story">
+      <h2>The mistake behind the game</h2>
+      <div class="prose">
+        <p>In 12th grade I worked on a robot with a LiDAR and a camera. I got the timing wrong: ROS, the robot's software, was pairing laser scans with photos that didn't belong to them. We fixed it in the end.</p>
+        <p>The files and the robot are gone, so in 2026 I rebuilt the software on a public dataset and broke the timing again on purpose. The worst setting made the <em>most</em> pairs. Nothing crashed, so nothing looked wrong.</p>
+      </div>
+      <table class="bars">
+        <caption>Laser points that took their color from more than 10 pixels away</caption>
+        <thead><tr><th scope="col">Setup</th><th scope="col">Pairs made</th><th scope="col">Badly colored</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Good setup<small>50 ms limit</small></th><td>1,245</td><td><i style="--v:1.1"></i>1.1%</td></tr>
+          <tr><th scope="row">Wrong timestamps<small>arrival time, not photo time</small></th><td>1,143</td><td><i style="--v:16.4"></i>16.4%</td></tr>
+          <tr><th scope="row">Limit too loose<small>500 ms limit</small></th><td>1,258</td><td><i style="--v:28.4"></i>28.4%</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="how">
+      <h2>How a dot gets its color</h2>
+      <ol>
+        <li><b>Match.</b> Find the photo taken closest to the laser scan.</li>
+        <li><b>Shift.</b> Move the dots by how far the robot moved between the two.</li>
+        <li><b>Project.</b> Work out which pixel each dot lands on, and skip dots hidden behind something.</li>
+        <li><b>Paint.</b> Copy the pixel's color and add the dot to the map.</li>
+      </ol>
+      <p>That takes about 24 milliseconds per scan on an Apple M3 Mac, and the laser finishes a scan every 100. Finding the robot's path is a separate step, done with RTAB-Map. Its typical error was 14 centimeters over a 56 meter drive, checked against a laser tracker.</p>
+    </section>
+
+    <section class="film" id="video">
+      <h2>The whole project in 88 seconds</h2>
+      <video controls preload="none" poster="/poster.jpg" width="1280" height="720" src="/demo.mp4"></video>
+      <p>The voice is computer generated. The captions are part of the picture.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div>
+      <h2>Good to know</h2>
+      <p>This replays a recording. It hasn't run on a real robot, and finding the path and building the map ran one after the other. I built it with help from an AI coding assistant.</p>
+      <p>The recording is <a href="https://github.com/SJTU-ViSYS/M2DGR">M2DGR</a>, sequence door_02, by Yin and colleagues. People in the camera photos above are blurred.</p>
+    </div>
+    <p class="links"><a href="https://github.com/TADebugs/lidar-camera-reconstruction">Code and full results</a><a href="https://tanmaydesai.xyz">More of my work</a></p>
+  </footer>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

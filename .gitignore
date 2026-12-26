@@ -1,6 +1,6 @@
 # recordings, models and generated output are too big for git
-data/
-models/
+/data/
+/models/
 .venv/
 __pycache__/
 .pytest_cache/
@@ -16,3 +16,7 @@ results/*
 # private interview notes
 story.md
 learn.md
+# site build
+site/node_modules/
+site/dist/
+.vercel

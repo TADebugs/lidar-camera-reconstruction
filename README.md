@@ -3,7 +3,10 @@
 A robot drives from a garden path into a building. This project replays its sensors
 and builds a colored 3D world as it moves, seen from a camera floating behind it.
 
-![The colored map growing around the robot](results/media/hero.jpg)
+[![The colored map growing around the robot](results/media/preview.gif)](https://robot.tanmaydesai.xyz)
+
+**[Explore the map and play the timing game](https://robot.tanmaydesai.xyz)** or
+**[watch the 88 second video](https://github.com/TADebugs/lidar-camera-reconstruction/releases/tag/v1.0)** (computer generated voice).
 
 > **What this is.** A 2026 software rebuild of a robot I worked on in 12th grade. The
 > original files and hardware are gone. Everything here, including the video and
@@ -62,6 +65,9 @@ RTAB-Map finds the robot's path from the LiDAR and the IMU, in Docker with ROS 2
 | `src/sync_effect.py`, `ros/sync_test.py` | the time sync experiment |
 | `src/evaluate.py`, `src/degrade.py`, `ros/drift_tests.sh` | path scoring and sensor failures |
 | `video/` | clips, charts, voice and editing for the demo |
+| `src/export_web.py`, `site/` | the map and game on the website |
+
+More on the choices behind it: [docs/design.md](docs/design.md).
 
 ## Limits
 
@@ -106,6 +112,14 @@ docker run --rm -v "$PWD":/work introlab3it/rtabmap_ros:jazzy-latest bash -c \
 .venv/bin/python src/sync_effect.py measure data/raw/door_02.bag results/full \
   results/stamps.json results/pairs.json results/sync_effect.json
 ```
+
+To run the website, which already includes its exported data:
+
+```bash
+cd site && npm install && npm run dev
+```
+
+To export that data again from your own run, use `src/export_web.py`.
 
 ## Credits
 
