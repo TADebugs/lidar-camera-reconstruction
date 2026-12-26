@@ -1,0 +1,17 @@
+# recordings, models and generated output are too big for git
+data/
+models/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+results/*
+!results/media/
+!results/*.json
+# secrets
+.env
+.env.*
+*.key
+# private interview notes
+story.md

@@ -1,0 +1,8 @@
+numpy
+opencv-python-headless
+rosbags
+ultralytics
+moderngl
+matplotlib
+pytest
+lz4
